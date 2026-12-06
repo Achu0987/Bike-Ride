@@ -189,3 +189,4 @@ body.touch .note p{font-size:.95rem}
   body.touch .tb.steer{width:5.6rem;height:5.6rem}
   body.touch .tb.boost{width:5.8rem;height:5.8rem}body.touch .tb{width:5rem;height:5rem}
 }
+body.touch .note{top:calc(max(10px,env(safe-area-inset-top)) + 3.6rem);bottom:auto;width:min(26rem,42vw)}
