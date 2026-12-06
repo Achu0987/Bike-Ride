@@ -35,6 +35,59 @@ function ik2(root, mid, end, target, hint) {
   aim(mid, end, a.clone().addScaledVector(dir, d).sub(elbow));
 }
 
+
+/* ---- traditional outfit: a kurta, churidar and juttis cut from the woman's own skinned mesh (fitted shells) ---- */
+function cloth(c, gold) {
+  const cv = document.createElement("canvas"); cv.width = 8; cv.height = 256; const x = cv.getContext("2d");
+  x.fillStyle = c; x.fillRect(0, 0, 8, 256);
+  if (gold) { x.fillStyle = gold; x.fillRect(0, 226, 8, 30); x.fillStyle = c; x.fillRect(0, 218, 8, 5); x.fillStyle = gold; x.fillRect(0, 210, 8, 3); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  return new THREE.MeshStandardMaterial({ map: t, roughness: 0.82, metalness: 0.0, side: THREE.DoubleSide });
+}
+function dressWoman(g, bend) {
+  let sm; g.traverse((o) => { if (o.isSkinnedMesh && !sm) sm = o; });
+  g.updateWorldMatrix(true, true);
+  const geo = sm.geometry, pos = geo.attributes.position, nor = geo.attributes.normal, si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight, bones = sm.skeleton.bones;
+  const by = (re) => { const b = bones.find((o) => re.test(o.name)); return b ? wp(b).y : 0; };
+  const kneeY = by(/LeftLeg$/), ankleY = by(/LeftFoot$/), hipY = by(/Hips$/), neckY = by(/neck$/i);
+  const hemY = kneeY - 0.02;
+  // metres per geometry unit, measured from a few vertex pairs (rest pose)
+  let s; { const a = V(), b = V(), c = V(), d = V(); let num = 0, den = 0; const N = pos.count;
+    for (let q = 1; q <= 6; q++) { const i = Math.floor((N * q) / 7), j = Math.floor((N * (q + 1)) / 7) % N;
+      sm.getVertexPosition(i, a).applyMatrix4(sm.matrixWorld); sm.getVertexPosition(j, b).applyMatrix4(sm.matrixWorld);
+      c.fromBufferAttribute(pos, i); d.fromBufferAttribute(pos, j); num += a.distanceTo(b); den += c.distanceTo(d); }
+    s = num / den; }
+  const n = pos.count, cls = new Uint8Array(n), v = V(), wy = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let bi = 0, bw = -1; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > bw) { bw = w; bi = si.getComponent(i, k); } }
+    const nm = bones[bi].name; sm.getVertexPosition(i, v).applyMatrix4(sm.matrixWorld); const y = v.y; wy[i] = y;
+    if (/Hand|Head|neck|Eye/i.test(nm)) cls[i] = 0;
+    else if (/Foot|Toe/.test(nm)) cls[i] = 3;
+    else if (/UpLeg/.test(nm)) cls[i] = y > hemY ? 1 : 2;
+    else if (/Leg$/.test(nm)) cls[i] = y > ankleY + 0.02 ? 2 : 0;
+    else if (/Spine|Hips|Shoulder|Arm/.test(nm)) cls[i] = y > neckY + 0.0 ? 0 : 1;
+  }
+  const mats = { 1: cloth("#a8204f", "#d9a441"), 2: cloth("#efe3cc", null), 3: cloth("#7a4a24", null) };
+  const idx = geo.index.array, lists = { 1: [], 2: [], 3: [] };
+  for (let t = 0; t < idx.length; t += 3) { const a = idx[t], b = idx[t + 1], c = idx[t + 2]; if (cls[a] && cls[a] === cls[b] && cls[a] === cls[c]) lists[cls[a]].push(a, b, c); }
+  const base = { 1: 0.016, 2: 0.007, 3: 0.01 };
+  for (const k of [1, 2, 3]) {
+    if (!lists[k].length) continue;
+    const gg = new THREE.BufferGeometry(), p2 = new Float32Array(n * 3), uv = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) {
+      let off = base[k]; if (k === 1 && wy[i] < hipY) off += (hipY - wy[i]) * 0.1;
+      off /= s;
+      p2[i * 3] = pos.getX(i) + nor.getX(i) * off; p2[i * 3 + 1] = pos.getY(i) + nor.getY(i) * off; p2[i * 3 + 2] = pos.getZ(i) + nor.getZ(i) * off;
+      uv[i * 2] = 0.5; uv[i * 2 + 1] = clamp01((wy[i] - (hemY - 0.01)) / 0.24);
+    }
+    gg.setAttribute("position", new THREE.BufferAttribute(p2, 3)); gg.setAttribute("normal", nor.clone()); gg.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+    gg.setAttribute("skinIndex", si.clone()); gg.setAttribute("skinWeight", sw.clone()); gg.setIndex(lists[k]);
+    const m = new THREE.SkinnedMesh(gg, mats[k]); m.frustumCulled = false; m.position.copy(sm.position); m.quaternion.copy(sm.quaternion); m.scale.copy(sm.scale); m.bind(sm.skeleton, sm.bindMatrix);
+    sm.parent.add(m);
+  }
+}
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
+
 function prep(gltf, height) {
   const g = new THREE.Group(); const m = gltf.scene; g.add(m);
   m.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; } });
@@ -73,6 +126,7 @@ export async function loadRig({ bend, bikeUrl, manUrl, womanUrl, onProgress }) {
   const rig = new THREE.Group(); out.group.add(rig);
   function seatPerson(gltf, height, o) {
     const g = prep(gltf, height); rig.add(g);
+    if (o.dress) { g.updateWorldMatrix(true, true); dressWoman(g, bend); }
     const B = (r) => findBone(g, r);
     const hips = B(/Hips$/), sp = [B(/Spine$/), B(/Spine01$/), B(/Spine02$/)], neck = B(/neck$/i), head = B(/Head$/);
     const S = (s) => ({ sh: B(new RegExp(s + "Arm$")), el: B(new RegExp(s + "ForeArm$")), hd: B(new RegExp(s + "Hand$")), th: B(new RegExp(s + "UpLeg$")), kn: B(new RegExp(s + "Leg$")), ft: B(new RegExp(s + "Foot$")), to: B(new RegExp(s + "ToeBase$")) });
@@ -90,7 +144,7 @@ export async function loadRig({ bend, bikeUrl, manUrl, womanUrl, onProgress }) {
     return { g, L, R, hips, sp, neck, head };
   }
   const man = seatPerson(mn, 1.78, { hip: V(0, seatTop + 0.02, seatFront + 0.25), lean: 0.6 });
-  const wom = seatPerson(wm, 1.64, { hip: V(0, seatTop + 0.06, seatFront + 0.55), lean: 0.38 });
+  const wom = seatPerson(wm, 1.64, { hip: V(0, seatTop + 0.06, seatFront + 0.55), lean: 0.38, dress: true });
 
   // which character side is nearer +x? (after the model turned to face -z, Left is at +x or -x; measure it)
   const side = (p) => (wp(p.L.sh).x > wp(p.R.sh).x ? { pos: p.L, neg: p.R } : { pos: p.R, neg: p.L });

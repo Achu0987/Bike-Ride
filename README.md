@@ -16,7 +16,7 @@ Open `config.js` and change the names, date, love notes and final message. You c
 
 ## Credits
 - Motorcycle: "Street Motorcycle" by vinish.dev, CC BY 4.0 (https://vinish.dev/free-3d-models/)
-- Rider and pillion: "Man in T-Shirt and Jeans" and "Woman Base Mesh" by Grab3D, CC0 (https://grab3d.com), textures resized and mesh simplified for the web
+- Rider and pillion: "Man in T-Shirt and Jeans" and "Woman Base Mesh" by Grab3D, CC0 (https://grab3d.com), textures resized and meshes simplified for the web. Her kurta, churidar and juttis are fitted shells generated in code (rig.js).
 - Asphalt textures and sky photographs: Poly Haven, CC0 (https://polyhaven.com)
 - Engine: three.js (MIT)
 - City, traffic, trees and signs are modelled in code.
