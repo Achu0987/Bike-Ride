@@ -110,7 +110,7 @@ kbd{display:inline-grid;place-items:center;min-width:1.7em;padding:.1em .5em;mar
 .note i{font-style:normal;color:var(--rose);font-size:2rem;line-height:1}
 .note small{display:block;font:700 .68rem var(--font);letter-spacing:.16em;text-transform:uppercase;color:#b0366a;margin-bottom:.15rem}
 .note p{font:italic 600 1.1rem/1.35 var(--serif)}
-.note.show{animation:note 5s cubic-bezier(.2,.8,.2,1) both}
+.note.show{animation:note 3.6s cubic-bezier(.2,.8,.2,1) both}
 @keyframes note{0%{opacity:0;transform:translate(-50%,24px) scale(.96)}8%{opacity:1;transform:translate(-50%,0) scale(1)}88%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-10px)}}
 .final{background:radial-gradient(90% 80% at 50% 50%,rgba(5,6,13,.15),rgba(5,6,13,.7));overflow:auto}
 .card{width:min(36rem,92vw);margin:auto;padding:clamp(1.4rem,4vw,2.4rem);border-radius:1.4rem;background:rgba(22,10,16,.72);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);
@@ -192,3 +192,20 @@ body.touch .note p{font-size:.95rem}
 body.touch .note{top:calc(max(10px,env(safe-area-inset-top)) + 3.6rem);bottom:auto;width:min(26rem,42vw)}
 
 body.touch .tb.horn{width:3.6rem;height:3.6rem;font-size:.62rem;border-color:#8be0ff;color:#8be0ff;align-self:flex-end;margin-bottom:.2rem}
+
+/* ---------- short landscape screens: the start card must fit and never cut off ---------- */
+@media (max-height:560px){
+  #start.overlay{overflow:auto;place-content:center;gap:.5rem;padding:.6rem 1rem;align-content:center}
+  #start .post{display:none}
+  #start .sign{padding:.5rem 1.6rem .6rem;border-width:3px}
+  #start .sign h1{font-size:clamp(1.8rem,9vh,2.6rem)}
+  #start .sign p{font-size:.8rem;margin:.1rem 0}
+  #start .sign .sub{display:none}
+  #start .keys,#start .foot{display:none}
+  #start .garage{grid-template-columns:1fr 1fr;gap:.3rem .9rem;max-width:min(94vw,40rem);padding:.45rem .7rem;margin:0}
+  #start .garage .row{flex-wrap:nowrap;gap:.3rem}
+  #start .garage .lab{width:2.6rem;font-size:.58rem;flex:none}
+  #start .chip{min-height:2.1rem;padding:0 .6rem;font-size:.74rem;white-space:nowrap}
+  #start .dot{width:1.9rem;height:1.9rem;flex:none}
+  #start .cta{font-size:1rem;padding:.45rem 1.4rem;border-width:3px}
+}

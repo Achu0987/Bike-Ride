@@ -696,7 +696,27 @@ function collectHeart(h) {
 function showNote(text, i) {
   hud.note.querySelector("small").textContent = `Love note ${i} of ${NOTES.length}`; hud.note.querySelector("p").textContent = text;
   hud.note.classList.remove("show"); void hud.note.offsetWidth; hud.note.classList.add("show");
+  speakNote(text);
 }
+// cute girl voice-over for each love note (device text-to-speech; picks a female voice, raises the pitch)
+let voiceF = null;
+function pickVoice() {
+  const vs = speechSynthesis.getVoices(); if (!vs.length) return null;
+  const f = (re, lang) => vs.find((v) => re.test(v.name) && (!lang || v.lang.toLowerCase().startsWith(lang)));
+  return f(/female|heera|zira|samantha|veena|neerja|aria|jenny|google/i, "en-in") || vs.find((v) => v.lang.toLowerCase().startsWith("en-in")) || f(/female|samantha|zira|aria|jenny|karen|google uk english female/i, "en") || vs.find((v) => v.lang.toLowerCase().startsWith("en")) || vs[0];
+}
+function speakNote(text) {
+  try {
+    if (!("speechSynthesis" in window) || !audio.on || P.has("novoice")) return;
+    speechSynthesis.cancel();
+    voiceF = voiceF || pickVoice();
+    const u = new SpeechSynthesisUtterance(text);
+    if (voiceF) { u.voice = voiceF; u.lang = voiceF.lang; } else u.lang = "en-IN";
+    u.pitch = 1.55; u.rate = 1.0; u.volume = 1;
+    speechSynthesis.speak(u);
+  } catch {}
+}
+try { if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => { voiceF = pickVoice(); }; } catch {}
 
 /* ------------------------------------------------------------------ the marigold arch at the finish, and fireworks */
 const arch = new THREE.Group(); scene.add(arch);
