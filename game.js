@@ -6,6 +6,7 @@ import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import CFG from "./config.js";
 import { loadRig } from "./rig.js";
+import { loadEnv, instance, makeVehicle } from "./env.js";
 
 const P = new URLSearchParams(location.search);
 const CFGX = { ...CFG, to: P.get("to") || CFG.to, from: P.get("from") || CFG.from, date: P.get("date") || CFG.date, place: P.get("place") || CFG.place, goal: +(P.get("goal") || CFG.goal) };
@@ -25,6 +26,12 @@ const BEHIND = 30, AHEAD = 360;
 const TAU = Math.PI * 2;
 const GOAL = CFGX.goal;
 const PHONE = Math.min(innerWidth, innerHeight) < 700;
+const REAL = {};
+const LS = { get: (k, d) => { try { return localStorage.getItem("rtu." + k) || d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem("rtu." + k, v); } catch {} } };
+const BIKES = ["street-motorcycle", "sport-motorcycle", "cafe-racer"];
+let bikeName = P.get("bike") || LS.get("bike", BIKES[0]); if (!BIKES.includes(bikeName)) bikeName = BIKES[0];
+let bikeCol = LS.get("col", ""), VIEW = P.get("view") || LS.get("view", "chase"), TILT = false, mounting = false, tiltAxis = 0;
+
 
 /* ------------------------------------------------------------------ renderer */
 const canvas = $("#gl");
@@ -205,7 +212,7 @@ for (const side of [-1, 1]) {
 
 /* ------------------------------------------------------------------ roadside: trees, lamps, shops, signs */
 let _dist = 0; const S_DIST = () => _dist;
-const spanStuff = [];   // animated each frame: fn(dist, night)
+const spanStuff = []; const PROC = {};   // animated each frame: fn(dist, night)
 const relZ = (base, span, dist) => -(mod(base - dist + BEHIND, span) - BEHIND);
 
 // Bengaluru rain trees (tall trunk, wide canopy) and bougainvillea along the kerb
@@ -213,7 +220,7 @@ const relZ = (base, span, dist) => -(mod(base - dist + BEHIND, span) - BEHIND);
   const N = 56, SPAN = N * 6.9;
   const trunkG = new THREE.CylinderGeometry(0.2, 0.38, 5.2, 7); trunkG.translate(0, 2.6, 0);
   const trunk = instanced(trunkG, std({ color: "#5b4632", roughness: 1 }), N);
-  const canopy = instanced(new THREE.IcosahedronGeometry(1, 1), std({ color: "#2f6b34", roughness: 0.9, flatShading: true }), N * 3);
+  const canopy = instanced(new THREE.IcosahedronGeometry(1, 1), std({ color: "#2f6b34", roughness: 0.9, flatShading: true }), N * 3); PROC.t1 = trunk; PROC.t2 = canopy;
   const items = Array.from({ length: N }, (_, i) => ({ s: i * 6.9 + rnd(-1.5, 1.5), x: (i % 2 ? 1 : -1) * rnd(9.5, 18), sc: rnd(0.8, 1.3), ry: rnd(0, TAU) }));
   const blobs = [[0, 6.0, 0, 4.4, 2.2], [2.4, 5.4, 0.8, 3.1, 1.7], [-2.2, 5.5, -0.7, 3.3, 1.8]];
   spanStuff.push((dist, night) => {
@@ -225,7 +232,7 @@ const relZ = (base, span, dist) => -(mod(base - dist + BEHIND, span) - BEHIND);
   });
   const NB = 40, SB = NB * 10, bush = instanced(new THREE.IcosahedronGeometry(0.9, 1), std({ color: "#ffffff", roughness: 0.8, emissive: "#a01847", emissiveIntensity: 0.15 }), NB);
   const pinks = ["#d6336c", "#ff6fa5", "#c2255c", "#f06595"]; const bi = Array.from({ length: NB }, (_, i) => ({ s: i * 10 + rnd(-2, 2), side: i % 2 ? 1 : -1, sc: rnd(0.8, 1.5) }));
-  bi.forEach((b, i) => bush.setColorAt(i, new THREE.Color(pick(pinks))));
+  bi.forEach((b, i) => bush.setColorAt(i, new THREE.Color(pick(pinks)))); PROC.bush = bush;
   spanStuff.push(() => { bi.forEach((b, i) => setInst(bush, i, b.side * 8.1, 0.5 * b.sc, relZ(b.s, SB, S_DIST()), b.sc * 1.3, b.sc * 0.8, b.sc * 1.1)); bush.instanceMatrix.needsUpdate = true; });
 }
 
@@ -263,7 +270,7 @@ const facadeMat = std({ color: "#b9a58c", roughness: 0.9, emissive: "#ffffff", e
 {
   const N = 34, SPAN = N * 12.4;
   const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0, 0.5, 0);
-  const shops = instanced(g, facadeMat, N);
+  const shops = instanced(g, facadeMat, N); PROC.shops = shops;
   const cols = ["#d8b98f", "#9fb7c9", "#c98f86", "#b6c99a", "#e0d2a8", "#a99bc2"];
   const items = Array.from({ length: N }, (_, i) => {
     const sc = rnd(0.85, 1.6); return { s: i * 12.4 + rnd(-2, 2), side: i % 2 ? 1 : -1, x: rnd(17, 30), w: 7.5 * sc, h: rnd(4, 9) * sc, d: 7 * sc, c: new THREE.Color(pick(cols)) };
@@ -597,7 +604,7 @@ function sfx(kind) {
 const S = { mode: "gate", t: 0, it: 0, dist: 0, v: 20, vx: 0, x: 0, score: 0, close: 0, combo: 0, comboT: 0, nitro: 1, nitroOn: false, crashT: 0, crashDir: 1, crashes: 0, shield: 0,
   hearts: 0, timeScale: 1, spawnS: 60, heartS: 140, bend: new THREE.Vector2(), bendT: new THREE.Vector2(), bendTimer: 0, shake: 0, flash: 0, paused: false, endT: 0, shown: false };
 const NOTES = CFGX.notes;
-const vibe = (p) => { try { if (navigator.userActivation?.hasBeenActive) vibe(p); } catch {} };
+const vibe = (p) => { try { if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(p); } catch {} };
 const keys = {}, touch = { dir: 0, brake: false, nitro: false };
 const isTouch = matchMedia("(pointer:coarse)").matches || P.has("touch");
 const hud = { score: $("#score"), km: $("#km"), speed: $("#speed"), nitro: $("#nitro"), hearts: $("#hearts"), pop: $("#pop"), note: $("#note") };
@@ -890,7 +897,7 @@ function frame() {
   let axis = 0, push = 0, brake = false, wantNitro = false;
   const finale = mode === "play" && S.dist > GOAL - 170;
   if (mode === "play") {
-    axis = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0) + touch.dir;
+    axis = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0) + touch.dir + (TILT ? tiltAxis : 0); axis = clamp(axis, -1, 1);
     if (BOT) axis = botSteer();
     push = keys.ArrowUp || keys.KeyW ? 1 : 0; brake = !!(keys.ArrowDown || keys.KeyS || touch.brake);
     wantNitro = !!(keys.Space || keys.ShiftLeft || keys.ShiftRight || touch.nitro) || (BOT && S.nitro > 0.6);
@@ -976,18 +983,20 @@ function frame() {
 
   /* camera */
   const shakeAmp = S.shake * 0.12 + sv * 0.012 + (S.nitroOn ? 0.015 : 0); S.shake = Math.max(0, S.shake - raw * 1.8);
-  let wantPos = tmpV, wantLook = tmpL, fov;
+  let wantPos = tmpV, wantLook = tmpL, fov; const fpv = VIEW === "fp" && !!REAL.man && (mode === "play" || mode === "crash");
   if (mode === "intro") fov = introCam(S.it, wantPos, wantLook);
+  else if (VIEW === "fp" && REAL.man && (mode === "play" || mode === "crash")) { wantPos.set(bike.position.x, 1.42, 0.12); wantLook.set(S.x * 0.9 + S.bend.x * 4200, 1.25 + S.bend.y * 1500, -20); fov = 72 + sv * 16 + (S.nitroOn ? 8 : 0); }
   else if (P.has("closecam")) { const cm = P.get("closecam"); if (cm === "2") wantPos.set(-1.4, 2.2, 3.0); else if (cm === "3") wantPos.set(0.01, 3.6, 0.8); else wantPos.set(2.6, 1.5, -0.6); wantLook.set(0, cm === "3" ? 0 : 0.95, 0.1); fov = 42; }
   else if (scene3d) { const a = S.t * 0.25; wantPos.set(Math.sin(a) * 3.6 + 1.4, 1.15 + Math.sin(a * 1.3) * 0.2, 3.3 + Math.cos(a) * 1.2); wantLook.set(S.x, 0.95, -1.5); fov = 52; }
   else if (mode === "end") { const a = S.endT * 0.18; wantPos.set(Math.sin(a) * 5.2 - 1.2, 2.0 + Math.sin(a * 0.8) * 0.5, 7.0 + Math.cos(a) * 1.6); wantLook.set(0, 3.2, -4); fov = 58; }
   else { wantPos.set(S.x * 0.72, 1.85 - sv * 0.22, 4.9 - sv * 0.3 + (S.nitroOn ? 0.7 : 0)); wantLook.set(S.x * 0.9 + S.bend.x * 4200, 1.15 + S.bend.y * 1500, -9); fov = 60 + sv * 20 + (S.nitroOn ? 9 : 0); }
-  const portrait = innerWidth / innerHeight < 0.85;
+  if (REAL.man) { const hide = fpv; REAL.man.g.visible = !hide; REAL.woman.g.visible = !hide; scarf.visible = !hide; }
+  const portrait = innerWidth / innerHeight < 0.85 && !fpv;
   if (portrait && mode !== "intro") { const k = clamp((0.85 - innerWidth / innerHeight) * 2.6, 0, 1.2); if (scene3d) wantPos.z += 2.2 * k; else if (mode === "end") { wantPos.z += 3.5 * k; wantPos.y += 0.8 * k; } else { wantPos.z += 1.9 * k; wantPos.y += 0.5 * k; wantLook.z -= 2 * k; } fov = Math.min(fov + 13 * k, 82); }
-  const follow = mode === "intro" ? 40 : scene3d ? 3 : mode === "end" ? 2.5 : 7;
-  camPos.x = damp(camPos.x, wantPos.x, follow, raw); camPos.y = damp(camPos.y, wantPos.y, mode === "intro" ? 40 : 5, raw); camPos.z = damp(camPos.z, wantPos.z, mode === "intro" ? 40 : 5, raw);
+  const follow = mode === "intro" || fpv ? 40 : scene3d ? 3 : mode === "end" ? 2.5 : 7;
+  camPos.x = damp(camPos.x, wantPos.x, follow, raw); camPos.y = damp(camPos.y, wantPos.y, mode === "intro" || fpv ? 40 : 5, raw); camPos.z = damp(camPos.z, wantPos.z, mode === "intro" || fpv ? 40 : 5, raw);
   camera.position.set(camPos.x + (Math.random() - 0.5) * shakeAmp, camPos.y + (Math.random() - 0.5) * shakeAmp, camPos.z);
-  camera.lookAt(wantLook.x, wantLook.y, wantLook.z); camera.rotation.z += -S.vx * 0.006 + (Math.random() - 0.5) * shakeAmp * 0.04;
+  camera.lookAt(wantLook.x, wantLook.y, wantLook.z); camera.rotation.z += -S.vx * 0.006 + (fpv ? lean.rotation.z * 0.3 : 0) + (Math.random() - 0.5) * shakeAmp * 0.04;
   camera.fov = damp(camera.fov, fov, mode === "intro" ? 20 : 4, raw); camera.updateProjectionMatrix();
 
   /* post */
@@ -1024,14 +1033,83 @@ if (P.has("play") || BOT) { $("#gate").hidden = true; startGame(); }
 else if (P.has("intro")) { $("#gate").hidden = true; S.mode = "intro"; S.it = 0; $("#intro").hidden = false; }
 frame();
 
-/* ---- swap the placeholder bike + people for the real models as soon as they have loaded ---- */
-const REAL = {};
-loadRig({ bend, bikeUrl: "assets/models/" + (P.get("bike") || "street-motorcycle") + ".glb", manUrl: "assets/models/man.glb", womanUrl: "assets/models/woman.glb" }).then((r) => {
-  for (const c of [...lean.children]) if (c !== flame && c !== flame2 && c !== rider) c.visible = false;
-  rider.visible = false; pillion.visible = true;
-  steerHook = r.steer; spinHook = r.spin;
-  lean.add(r.group);
-  rider.remove(pillion); lean.add(pillion); pillion.children.slice().forEach((c) => { if (c !== scarf) pillion.remove(c); });
-  scarf.position.set(r.neck.x, r.neck.y - 0.04, r.neck.z - 0.02);
-  Object.assign(REAL, r); window.__real = r; console.log("real models ready", JSON.stringify(r.dbg));
-}).catch((e) => console.warn("real models failed, using placeholder", e));
+/* ---- swap the placeholder bike + people for the real models as soon as they have loaded (and when the garage changes the bike) ---- */
+function mountRig() {
+  if (mounting) return; mounting = true;
+  return loadRig({ bend, bikeUrl: "assets/models/" + bikeName + ".glb", manUrl: "assets/models/man.glb", womanUrl: "assets/models/woman.glb" }).then((r) => {
+    if (REAL.group) lean.remove(REAL.group);
+    for (const c of [...lean.children]) if (c !== flame && c !== flame2 && c !== rider && c !== REAL.group && c !== pillion && c !== r.group) c.visible = false;
+    rider.visible = false; pillion.visible = true;
+    steerHook = r.steer; spinHook = r.spin;
+    lean.add(r.group);
+    if (pillion.parent === rider) { rider.remove(pillion); lean.add(pillion); pillion.children.slice().forEach((c) => { if (c !== scarf) pillion.remove(c); }); }
+    scarf.position.set(r.neck.x, r.neck.y - 0.04, r.neck.z - 0.02);
+    Object.assign(REAL, r); window.__real = r; if (bikeCol) r.setBikeColor(bikeCol);
+  }).catch((e) => console.warn("real models failed, using placeholder", e)).finally(() => { mounting = false; });
+}
+mountRig();
+/* ---- real roadside: trees, flowering shrubs, brick apartment blocks, utility poles, and real cars in the traffic ---- */
+loadEnv(["oak-tree", "fan-palm", "acacia-tree", "flowering-shrub", "apartment-block-01", "apartment-block-02", "utility-pole", "car-concept"]).then((E) => {
+  const phone = PHONE, glassMats = [];
+  const kinds = [["oak-tree", 11], ["acacia-tree", 9.5], ["fan-palm", 12], ["oak-tree", 9]].filter((k) => E[k[0]]);
+  if (kinds.length) {
+    const T = phone ? 28 : 36, SPAN = T * 8.4, per = Math.ceil(T / kinds.length);
+    const sets = kinds.map(([n, h]) => instance(scene, E[n], per, { height: h, bend, baseCenter: true }));
+    const items = Array.from({ length: T }, (_, i) => ({ s: i * 8.4 + rnd(-1.5, 1.5), x: (i % 2 ? 1 : -1) * rnd(10.5, 17), sc: rnd(0.8, 1.25), ry: rnd(0, TAU), k: i % kinds.length, slot: Math.floor(i / kinds.length) }));
+    spanStuff.push((dist) => { items.forEach((it) => sets[it.k].set(it.slot, it.x, 0, relZ(it.s, SPAN, dist), it.sc, it.ry)); sets.forEach((q) => q.update()); });
+    PROC.t1.visible = PROC.t2.visible = false;
+  }
+  if (E["flowering-shrub"]) {
+    const NB = phone ? 26 : 40, SB = NB * 10, sh = instance(scene, E["flowering-shrub"], NB, { height: 1.5, bend });
+    const bi = Array.from({ length: NB }, (_, i) => ({ s: i * 10 + rnd(-2, 2), side: i % 2 ? 1 : -1, sc: rnd(0.9, 1.7), ry: rnd(0, TAU) }));
+    spanStuff.push((dist) => { bi.forEach((b, i) => sh.set(i, b.side * 8.2, 0, relZ(b.s, SB, dist), b.sc, b.ry)); sh.update(); });
+    PROC.bush.visible = false;
+  }
+  const apts = ["apartment-block-01", "apartment-block-02"].filter((n) => E[n]);
+  if (apts.length) {
+    const per = phone ? 5 : 7, SPAN = per * apts.length * 21;
+    const sets = apts.map((n) => instance(scene, E[n], per, { width: 15, bend, onMaterial: (m) => { if (/Glass/i.test(m.name)) { m.emissive = new THREE.Color("#ffcf8a"); m.emissiveIntensity = 0; glassMats.push(m); } } }));
+    const items = Array.from({ length: per * apts.length }, (_, i) => ({ s: i * 21 + rnd(-2, 2), side: i % 2 ? 1 : -1, x: rnd(22, 28), sc: rnd(0.95, 1.35), k: i % apts.length, slot: Math.floor(i / apts.length) }));
+    spanStuff.push((dist, night) => { items.forEach((it) => sets[it.k].set(it.slot, it.side * it.x, 0, relZ(it.s, SPAN, dist), it.sc, it.side > 0 ? -Math.PI / 2 : Math.PI / 2)); sets.forEach((q) => q.update()); glassMats.forEach((m) => { m.emissiveIntensity = lerp(0.0, 0.9, night); }); });
+    PROC.shops.visible = false;
+  }
+  if (E["utility-pole"]) {
+    const NP = 14, SP = NP * 30, up = instance(scene, E["utility-pole"], NP, { height: 9, bend });
+    spanStuff.push((dist) => { for (let i = 0; i < NP; i++) up.set(i, (i % 2 ? 1 : -1) * 9.2, 0, relZ(i * 30 + 9, SP, dist), 1, i % 2 ? Math.PI : 0); up.update(); });
+  }
+  if (E["car-concept"]) {
+    for (const p of pool) {
+      if (p.type !== "car") continue;
+      const v = makeVehicle(E["car-concept"], 4.3, pick(carCols), bend);
+      const sh = new THREE.Mesh(new THREE.PlaneGeometry(v.w + 1.2, v.len + 1.2).rotateX(-Math.PI / 2), shadowMat); sh.position.y = 0.025; v.group.add(sh);
+      const vis = p.g.visible, pos = p.g.position.clone(); scene.remove(p.g);
+      p.g = v.group; p.g.visible = vis; p.g.position.copy(pos); p.w = 1.9; p.len = 4.3; p.amber = basic({ color: "#331a00" }); scene.add(p.g);
+    }
+  }
+  console.warn("real roadside ready");
+}).catch((e) => console.warn("real roadside failed", e));
+
+/* ---- garage: bike, colour, camera view, tilt steering ---- */
+addEventListener("deviceorientation", (e) => {
+  if (!TILT || e.gamma == null) return;
+  const ang = (screen.orientation && screen.orientation.angle) || 0;
+  const t = ang === 90 ? -e.beta : ang === 270 || ang === -90 ? e.beta : e.gamma;
+  tiltAxis = Math.abs(t) < 4 ? 0 : clamp(t / 20, -1, 1);
+});
+function syncGarage() {
+  for (const b of document.querySelectorAll("[data-bike]")) b.setAttribute("aria-pressed", String(b.dataset.bike === bikeName));
+  for (const b of document.querySelectorAll("[data-view]")) b.setAttribute("aria-pressed", String(b.dataset.view === VIEW));
+  for (const b of document.querySelectorAll("[data-col]")) b.setAttribute("aria-pressed", String(b.dataset.col === bikeCol));
+  const t = $("#tiltBtn"); t.setAttribute("aria-pressed", String(TILT)); t.textContent = "Tilt steer: " + (TILT ? "on" : "off");
+}
+for (const b of document.querySelectorAll("[data-bike]")) b.addEventListener("click", () => { if (b.dataset.bike === bikeName) return; bikeName = b.dataset.bike; LS.set("bike", bikeName); syncGarage(); mountRig(); });
+for (const b of document.querySelectorAll("[data-col]")) b.addEventListener("click", () => { bikeCol = b.dataset.col; LS.set("col", bikeCol); REAL.setBikeColor?.(bikeCol); syncGarage(); });
+for (const b of document.querySelectorAll("[data-view]")) b.addEventListener("click", () => { VIEW = b.dataset.view; LS.set("view", VIEW); syncGarage(); });
+$("#tiltBtn").addEventListener("click", async () => {
+  if (!TILT && typeof DeviceOrientationEvent !== "undefined" && DeviceOrientationEvent.requestPermission) { try { if ((await DeviceOrientationEvent.requestPermission()) !== "granted") return; } catch { return; } }
+  TILT = !TILT; tiltAxis = 0; syncGarage();
+});
+function cycleView() { VIEW = VIEW === "fp" ? "chase" : "fp"; LS.set("view", VIEW); syncGarage(); }
+$("#view").addEventListener("click", cycleView); $("#view").style.pointerEvents = "auto";
+addEventListener("keydown", (e) => { if (e.code === "KeyC" && !e.repeat) cycleView(); });
+syncGarage();

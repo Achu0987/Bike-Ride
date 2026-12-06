@@ -141,3 +141,14 @@ kbd{display:inline-grid;place-items:center;min-width:1.7em;padding:.1em .5em;mar
 }
 @media (max-height:520px) and (orientation:landscape){.nitro{bottom:max(10px,env(safe-area-inset-bottom));width:30vw}.limit{right:max(14px,env(safe-area-inset-right));transform:none;bottom:max(80px,env(safe-area-inset-bottom))}.tb.boost{bottom:max(14px,env(safe-area-inset-bottom))}}
 html{touch-action:none}
+
+/* ---------- garage ---------- */
+.garage{display:grid;gap:.55rem;margin:.2rem auto .4rem;padding:.7rem .8rem;max-width:min(92vw,30rem);background:rgba(12,10,18,.62);border:1px solid rgba(255,255,255,.14);border-radius:1rem;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.garage .row{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem}
+.garage .lab{width:3.6rem;font:600 .7rem/1 system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#d7cfe0;opacity:.85}
+.chip{min-height:2.5rem;padding:0 .9rem;border-radius:2rem;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.06);color:#fff;font:600 .85rem/1 system-ui,sans-serif}
+.chip[aria-pressed=true]{background:#fff;color:#1a1220;border-color:#fff}
+.dot{width:2.5rem;height:2.5rem;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:var(--c);padding:0}
+.dot[aria-pressed=true]{outline:3px solid #fff;outline-offset:2px}
+.icon.view{top:calc(max(14px,env(safe-area-inset-top)) + 7.2rem)}
+@media (min-width:641px){.icon.view{top:auto;bottom:4.6rem;left:14px;right:auto}}

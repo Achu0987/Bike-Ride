@@ -45,6 +45,7 @@
   <div id="pop" class="pop" aria-live="polite"></div>
   <div id="note" class="note" aria-live="polite"><i>♥</i><div><small></small><p></p></div></div>
   <button id="mute" class="icon" aria-label="Sound on/off" title="Sound (M)">♪</button>
+  <button id="view" class="icon view" aria-label="Change camera" title="Camera (C)">◉</button>
 </div>
 
 <!-- touch controls -->
@@ -77,6 +78,15 @@
       <p class="sub"><span id="placeName">Salem</span> &nbsp;→&nbsp; Home &nbsp;|&nbsp; collect the hearts</p>
     </div>
     <i class="post l"></i><i class="post r"></i>
+  </div>
+  <div class="garage" id="garage">
+    <div class="row"><span class="lab">Bike</span>
+      <button class="chip" data-bike="street-motorcycle">Street</button><button class="chip" data-bike="sport-motorcycle">Sport</button><button class="chip" data-bike="cafe-racer">Café</button></div>
+    <div class="row"><span class="lab">Colour</span>
+      <button class="dot" data-col="#c1121f" style="--c:#c1121f" aria-label="Red"></button><button class="dot" data-col="#f2f2f0" style="--c:#f2f2f0" aria-label="White"></button><button class="dot" data-col="#1f4e8c" style="--c:#1f4e8c" aria-label="Blue"></button><button class="dot" data-col="#15171c" style="--c:#15171c" aria-label="Black"></button><button class="dot" data-col="#e8590c" style="--c:#e8590c" aria-label="Orange"></button><button class="dot" data-col="#d6336c" style="--c:#d6336c" aria-label="Pink"></button></div>
+    <div class="row"><span class="lab">View</span>
+      <button class="chip" data-view="chase">Chase</button><button class="chip" data-view="fp">Rider</button>
+      <button class="chip" id="tiltBtn" data-tilt="0">Tilt steer: off</button></div>
   </div>
   <button id="go" class="cta">START THE RIDE</button>
   <ul class="keys">

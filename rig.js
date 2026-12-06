@@ -111,7 +111,7 @@ export async function loadRig({ bend, bikeUrl, manUrl, womanUrl, onProgress }) {
   const forkQ = fork.quaternion.clone(), qy = new THREE.Quaternion(), Y = V(0, 1, 0);
   out.steer = (a) => { fork.quaternion.copy(forkQ).multiply(qy.setFromAxisAngle(Y, a)); };
   out.spin = (a) => { wf.rotateX(-a); wr.rotateX(-a); };
-  out.setBikeColor = (hex) => { mats.forEach((m) => { if (/^Paint_Orange/.test(m.name)) m.color.set(hex); }); };
+  out.setBikeColor = (hex) => { mats.forEach((m) => { if (/^Paint_(Orange|Crimson|Green)/.test(m.name)) m.color.set(hex); }); };
 
   // measure the parts we need to sit on
   out.group.updateWorldMatrix(true, true);

@@ -1,8 +1,8 @@
 // Make it yours. Change the text below, save, and refresh the page.
 // You can also override a few things from the link, e.g.  index.html?to=Arjun&from=Meera&date=14%20February%202027
 export default {
-  to: "My Love",            // his name (shown in the intro, on the sign and in the final message)
-  from: "Your Pillion",     // your name / how you sign off
+  to: "Yogesh",            // his name (shown in the intro, on the sign and in the final message)
+  from: "Harshitha",     // your name / how you sign off
   place: "Bengaluru",       // the road is set in this city
   date: "",                 // optional, e.g. "14 February 2027" (shows "Our forever begins ..." at the end)
   goal: 3200,               // length of the ride in metres: about 2 minutes. Make it bigger for a longer ride.

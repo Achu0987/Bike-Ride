@@ -1,5 +1,5 @@
 // Offline cache: the first visit downloads the game, after that it opens instantly, even with no signal.
-const V = "rtu-v1";
+const V = "rtu-v2";
 self.addEventListener("install", (e) => { self.skipWaiting(); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", (e) => {

@@ -30,7 +30,7 @@ jobs:
       - name: Copy the web game into www/
         run: |
           mkdir www
-          cp -r index.html style.css game.js rig.js config.js manifest.webmanifest assets vendor icons www/
+          cp -r index.html style.css game.js rig.js env.js config.js manifest.webmanifest assets vendor icons www/
           # the service worker is for the website only; the app already has everything inside it
           sed -i '/serviceWorker/d' www/index.html
 

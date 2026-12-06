@@ -4,7 +4,9 @@ A 3D night-ride game made as a gift. Ride through Bengaluru with your pillion on
 
 **Play:** https://achu0987.github.io/Bike-Ride/
 
-Built for phones first (touch zones + BRAKE / NITRO buttons), and works with a keyboard too (arrows or A/D, Space for nitro, Down to brake).
+Built for phones first (touch zones + BRAKE / NITRO buttons, optional tilt steering), and works with a keyboard too (arrows or A/D, Space for nitro, Down to brake, C for the rider camera). Pick the bike and its colour in the garage before you start.
+
+**Android app (APK):** https://github.com/Achu0987/Bike-Ride/releases/download/apk-latest/RideToUs.apk
 
 ## Make it yours
 Open `config.js` and change the names, date, love notes and final message. You can also set them from the link:
@@ -17,6 +19,9 @@ Open `config.js` and change the names, date, love notes and final message. You c
 ## Credits
 - Motorcycle: "Street Motorcycle" by vinish.dev, CC BY 4.0 (https://vinish.dev/free-3d-models/)
 - Rider and pillion: "Man in T-Shirt and Jeans" and "Woman Base Mesh" by Grab3D, CC0 (https://grab3d.com), textures resized and meshes simplified for the web. Her kurta, churidar and juttis are fitted shells generated in code (rig.js).
+- Roadside trees (oak, acacia, fan palm), flowering shrubs, brick apartment blocks and utility poles: vinish.dev, CC BY 4.0 (https://vinish.dev/free-3d-models/), simplified for the web
+- Car in the traffic: "Car Concept" by Khronos Group, CC BY 4.0 (https://github.com/KhronosGroup/glTF-Sample-Assets), simplified for the web
+- Two more bikes in the garage: "Sport Motorcycle" and "Cafe Racer" by vinish.dev, CC BY 4.0
 - Asphalt textures and sky photographs: Poly Haven, CC0 (https://polyhaven.com)
 - Engine: three.js (MIT)
 - City, traffic, trees and signs are modelled in code.
