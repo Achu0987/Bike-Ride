@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Ride To Us</title>
+<meta name="description" content="A night ride down the highway, made as a gift. Collect the hearts, read the notes, ride all the way home.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%230a6b3c%27/%3E%3Cpath d=%27M16 25s-8-5-8-11a4.5 4.5 0 0 1 8-2.5A4.5 4.5 0 0 1 24 14c0 6-8 11-8 11z%27 fill=%27%23ff4d79%27/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three/build/three.module.js",
+  "three/addons/": "./vendor/three/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="gl" aria-label="Game view"></canvas>
+
+<!-- in-game HUD, styled as highway signs -->
+<div id="hud" hidden>
+  <div class="board score">
+    <span class="lab">SCORE</span>
+    <b id="score">0</b>
+    <span class="best"><span class="heart">♥</span> <b id="hearts">0</b> love notes</span>
+  </div>
+  <div class="board km">
+    <span class="lab">HOME IN</span>
+    <b><span id="km">0.0</span><small> km</small></b>
+  </div>
+  <div class="limit" role="img" aria-label="Speed">
+    <b id="speed">0</b><small>km/h</small>
+  </div>
+  <div class="nitro" aria-label="Nitro">
+    <span>NITRO</span>
+    <div class="bar"><div id="nitro"></div></div>
+  </div>
+  <div id="pop" class="pop" aria-live="polite"></div>
+  <div id="note" class="note" aria-live="polite"><i>♥</i><div><small></small><p></p></div></div>
+  <button id="mute" class="icon" aria-label="Sound on/off" title="Sound (M)">♪</button>
+</div>
+
+<!-- touch controls -->
+<div id="touch" hidden>
+  <div class="zone l" data-d="-1"></div><div class="zone r" data-d="1"></div>
+  <button class="tb brake" data-k="brake">BRAKE</button>
+  <button class="tb boost" data-k="nitro">NITRO</button>
+</div>
+
+<!-- 1. gate: a tap that also lets the music start -->
+<section id="gate" class="overlay gate">
+  <p class="for">made for</p>
+  <h2 class="gname" data-to></h2>
+  <button id="begin" class="cta soft">Begin <span class="heart">♥</span></button>
+  <p class="foot">Sound on for the full ride</p>
+</section>
+
+<!-- 2. intro lines over the opening shot -->
+<section id="intro" class="overlay intro" hidden>
+  <p id="introLine" class="iline"></p>
+  <button id="skip" class="skip">Skip ›</button>
+</section>
+
+<!-- 3. title: a highway gantry sign -->
+<section id="start" class="overlay" hidden>
+  <div class="gantry">
+    <div class="sign">
+      <h1>RIDE TO US</h1>
+      <p class="ta">A night ride, made for <b data-to></b></p>
+      <p class="sub"><span id="placeName">Salem</span> &nbsp;→&nbsp; Home &nbsp;|&nbsp; collect the hearts</p>
+    </div>
+    <i class="post l"></i><i class="post r"></i>
+  </div>
+  <button id="go" class="cta">START THE RIDE</button>
+  <ul class="keys">
+    <li><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> steer</li>
+    <li><kbd>Space</kbd> nitro &nbsp;·&nbsp; <kbd>↓</kbd> brake</li>
+  </ul>
+  <p class="foot">Pick up <span class="heart">♥</span> for love notes. Pass traffic close for combos. Fall off, and you just carry on.</p>
+</section>
+
+<!-- 4. the ending -->
+<section id="final" class="overlay final" hidden>
+  <div class="card">
+    <p class="kick">You made it</p>
+    <h2><span data-to></span>,</h2>
+    <div id="msg"></div>
+    <p class="sig">— <span data-from></span></p>
+    <p id="when" class="when" hidden></p>
+    <dl class="stats">
+      <div><dt>Time</dt><dd id="f-time">0:00</dd></div>
+      <div><dt>Love notes</dt><dd id="f-notes">0</dd></div>
+      <div><dt>Close calls</dt><dd id="f-close">0</dd></div>
+      <div><dt>Wobbles</dt><dd id="f-wob">0</dd></div>
+    </dl>
+    <button id="again" class="cta">RIDE AGAIN</button>
+  </div>
+</section>
+
+<div id="paused" class="overlay" hidden><p class="paused">PAUSED · press <kbd>Esc</kbd></p></div>
+<noscript><p style="color:#fff;padding:2rem">This game needs JavaScript and WebGL.</p></noscript>
+<script type="module" src="game.js"></script>
+</body>
+</html>
