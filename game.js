@@ -26,6 +26,7 @@ const BEHIND = 30, AHEAD = 360;
 const TAU = Math.PI * 2;
 const GOAL = CFGX.goal;
 const PHONE = Math.min(innerWidth, innerHeight) < 700;
+let FXREADY = false;
 const REAL = {};
 const LS = { get: (k, d) => { try { return localStorage.getItem("rtu." + k) || d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem("rtu." + k, v); } catch {} } };
 const BIKES = ["street-motorcycle", "sport-motorcycle", "cafe-racer"];
@@ -442,7 +443,7 @@ function makeBus() {
   return finish(b, 2.5, 10.4, amber);
 }
 const TYPES = {
-  car: { make: makeCar, count: 4, v: [13, 24], w: 3 }, auto: { make: makeAuto, count: 4, v: [8, 12.5], w: 2 },
+  car: { make: makeCar, count: 6, v: [13, 24], w: 3 }, auto: { make: makeAuto, count: 4, v: [8, 12.5], w: 2 },
   lorry: { make: makeLorry, count: 3, v: [10, 15], w: 2 }, bus: { make: makeBus, count: 2, v: [14, 19], w: 1.3 },
 };
 const pool = [];
@@ -596,6 +597,7 @@ function audioInit() {
     const tn = ctx.createBufferSource(); tn.buffer = nb; tn.loop = true; const tf = (audio.tf = ctx.createBiquadFilter()); tf.type = "bandpass"; tf.frequency.value = 220; tf.Q.value = 1.2;
     const tg = (audio.tg = ctx.createGain()); tg.gain.value = 0; tn.connect(tf).connect(tg).connect(master); tn.start();
   }
+  { const rn = ctx.createBufferSource(); rn.buffer = nb; rn.loop = true; const rf = ctx.createBiquadFilter(); rf.type = "highpass"; rf.frequency.value = 2400; const rg = (audio.rg = ctx.createGain()); rg.gain.value = 0; rn.connect(rf).connect(rg).connect(master); rn.start(); }
   // sampled engine: four seamless loops (idle .. redline) cross-faded by RPM
   Promise.all([0, 1, 2, 3].map(async (i) => ctx.decodeAudioData(await (await fetch("assets/audio/eng_" + i + ".wav")).arrayBuffer()))).then((bufs) => {
     const bus = ctx.createGain(); bus.gain.value = 1.0; bus.connect(master); const anchors = [1900, 4200, 7000, 10000];
@@ -686,9 +688,9 @@ function updateHearts(dt) {
   }
 }
 function collectHeart(h) {
-  h.active = false; h.m.visible = false; S.hearts++; S.score += 250; S.nitro = Math.min(1, S.nitro + 0.2); sfx("heart"); vibe(30); S.flash = Math.max(S.flash, 0.12);
+  h.active = false; h.m.visible = false; S.hearts++; S.score += 250; S.nitro = Math.min(1, S.nitro + 0.2); sfx("heart"); vibe(30); heartBurst(h.m.position); popup("+250 ♥", "");
   const n = S.hearts <= NOTES.length ? NOTES[S.hearts - 1] : null;
-  if (n) showNote(n, S.hearts); else popup("♥ LOVE", "+250");
+  if (n) showNote(n, S.hearts);
   hud.hearts.textContent = S.hearts;
 }
 function showNote(text, i) {
@@ -1029,7 +1031,7 @@ function frame() {
   let wantPos = tmpV, wantLook = tmpL, fov; const fpv = VIEW === "fp" && !!REAL.man && (mode === "play" || mode === "crash");
   if (mode === "intro") fov = introCam(S.it, wantPos, wantLook);
   else if (VIEW === "fp" && REAL.man && (mode === "play" || mode === "crash")) { wantPos.set(bike.position.x, 1.42, 0.12); wantLook.set(S.x * 0.9 + S.bend.x * 4200, 1.25 + S.bend.y * 1500, -20); fov = 72 + sv * 16 + (S.nitroOn ? 8 : 0); }
-  else if (P.has("closecam")) { const cm = P.get("closecam"); if (cm === "2") wantPos.set(-1.4, 2.2, 3.0); else if (cm === "3") wantPos.set(0.01, 3.6, 0.8); else wantPos.set(2.6, 1.5, -0.6); wantLook.set(0, cm === "3" ? 0 : 0.95, 0.1); fov = 42; }
+  else if (P.has("closecam")) { const cm = P.get("closecam"); if (cm === "2") wantPos.set(-1.4, 2.2, 3.0); else if (cm === "3") wantPos.set(0.01, 3.6, 0.8); else if (cm === "4") wantPos.set(5, 1.2, -5); else wantPos.set(2.6, 1.5, -0.6); wantLook.set(0, cm === "3" ? 0 : 0.95, cm === "4" ? -8 : 0.1); fov = 42; }
   else if (scene3d) { const a = S.t * 0.25; wantPos.set(Math.sin(a) * 3.6 + 1.4, 1.15 + Math.sin(a * 1.3) * 0.2, 3.3 + Math.cos(a) * 1.2); wantLook.set(S.x, 0.95, -1.5); fov = 52; }
   else if (mode === "end") { const a = S.endT * 0.18; wantPos.set(Math.sin(a) * 5.2 - 1.2, 2.0 + Math.sin(a * 0.8) * 0.5, 7.0 + Math.cos(a) * 1.6); wantLook.set(0, 3.2, -4); fov = 58; }
   else { wantPos.set(S.x * 0.72, 1.85 - sv * 0.22, 4.9 - sv * 0.3 + (S.nitroOn ? 0.7 : 0)); wantLook.set(S.x * 0.9 + S.bend.x * 4200, 1.15 + S.bend.y * 1500, -9); fov = 60 + sv * 20 + (S.nitroOn ? 9 : 0); }
@@ -1053,6 +1055,7 @@ function frame() {
     hud.speed.textContent = Math.round(S.v * 3.6); hud.nitro.style.transform = `scaleX(${S.nitro.toFixed(3)})`;
   }
   audioUpdate(S.v, push + (mode === "play" ? 0.3 : 0), S.nitroOn ? 1 : 0, false); musicLevel();
+  if (FXREADY) { updateHeartFx(raw); updateRain(raw); }
 
   render3d();
 
@@ -1092,7 +1095,7 @@ function mountRig() {
 }
 mountRig();
 /* ---- real roadside: trees, flowering shrubs, brick apartment blocks, utility poles, and real cars in the traffic ---- */
-loadEnv(["oak-tree", "fan-palm", "acacia-tree", "flowering-shrub", "apartment-block-01", "apartment-block-02", "utility-pole", "car-concept"]).then((E) => {
+loadEnv(["oak-tree", "fan-palm", "acacia-tree", "flowering-shrub", "apartment-block-01", "apartment-block-02", "utility-pole"]).then((E) => {
   const phone = PHONE, glassMats = [];
   const kinds = [["oak-tree", 11], ["acacia-tree", 9.5], ["fan-palm", 12], ["oak-tree", 9]].filter((k) => E[k[0]]);
   if (kinds.length) {
@@ -1119,15 +1122,6 @@ loadEnv(["oak-tree", "fan-palm", "acacia-tree", "flowering-shrub", "apartment-bl
   if (E["utility-pole"]) {
     const NP = 14, SP = NP * 30, up = instance(scene, E["utility-pole"], NP, { height: 9, bend });
     spanStuff.push((dist) => { for (let i = 0; i < NP; i++) up.set(i, (i % 2 ? 1 : -1) * 9.2, 0, relZ(i * 30 + 9, SP, dist), 1, i % 2 ? Math.PI : 0); up.update(); });
-  }
-  if (E["car-concept"]) {
-    for (const p of pool) {
-      if (p.type !== "car") continue;
-      const v = makeVehicle(E["car-concept"], 4.3, pick(carCols), bend);
-      const sh = new THREE.Mesh(new THREE.PlaneGeometry(v.w + 1.2, v.len + 1.2).rotateX(-Math.PI / 2), shadowMat); sh.position.y = 0.025; v.group.add(sh);
-      const vis = p.g.visible, pos = p.g.position.clone(); scene.remove(p.g);
-      p.g = v.group; p.g.visible = vis; p.g.position.copy(pos); p.w = 1.9; p.len = 4.3; p.amber = basic({ color: "#331a00" }); scene.add(p.g);
-    }
   }
   console.warn("real roadside ready");
 }).catch((e) => console.warn("real roadside failed", e));
@@ -1166,3 +1160,60 @@ function checkRotate() {
   else if (!portrait && rotatePaused) { rotatePaused = false; if (S.paused) setPaused(false); }
 }
 addEventListener("resize", checkRotate); addEventListener("orientationchange", () => setTimeout(checkRotate, 200));
+
+/* ---- cute heart particles: a burst when you collect one, a gentle trail from the pillion ---- */
+const heartTex2 = canvasTex(64, 64, (g) => { g.fillStyle = "#fff"; g.beginPath(); g.moveTo(32, 56); g.bezierCurveTo(4, 36, 4, 12, 20, 10); g.bezierCurveTo(28, 9, 32, 15, 32, 19); g.bezierCurveTo(32, 15, 36, 9, 44, 10); g.bezierCurveTo(60, 12, 60, 36, 32, 56); g.fill(); });
+const HP = Array.from({ length: 48 }, () => { const m = new THREE.SpriteMaterial({ map: heartTex2, color: "#ff6fa5", transparent: true, depthWrite: false, opacity: 0 }); const sp = new THREE.Sprite(m); sp.visible = false; sp.frustumCulled = false; scene.add(sp); return { sp, life: 0, max: 1, vx: 0, vy: 0, vz: 0, size: 0.3 }; });
+let hpI = 0;
+function emitHeart(x, y, z, vx, vy, vz, life, size, color) {
+  const p = HP[hpI++ % HP.length]; p.sp.position.set(x, y, z); p.vx = vx; p.vy = vy; p.vz = vz; p.life = p.max = life; p.size = size; p.sp.material.color.set(color || "#ff6fa5"); p.sp.visible = true; p.sp.scale.set(size, size, 1);
+}
+function heartBurst(pos) {
+  for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU + rnd(-0.2, 0.2), sp = rnd(1.4, 3.2); emitHeart(pos.x, pos.y, pos.z, Math.cos(a) * sp, rnd(0.8, 2.6) + Math.sin(a) * 0.8, rnd(-1.5, 0.5) , rnd(0.8, 1.2), rnd(0.22, 0.4), pick(["#ff6fa5", "#ff4d79", "#ffb3cd", "#ffd1e0"])); }
+}
+let trailT = 0;
+function updateHeartFx(dt) {
+  for (const p of HP) {
+    if (p.life <= 0) continue; p.life -= dt; if (p.life <= 0) { p.sp.visible = false; continue; }
+    const k = p.life / p.max; p.sp.position.x += p.vx * dt; p.sp.position.y += p.vy * dt; p.sp.position.z += (p.vz + S.v) * dt; p.vy *= 0.985; p.vx *= 0.985;
+    p.sp.material.opacity = Math.min(1, k * 2.2) * 0.95; const sc = p.size * (0.7 + 0.5 * (1 - k)); p.sp.scale.set(sc, sc, 1);
+  }
+  if (S.mode === "play" && S.v > 8) { trailT -= dt; if (trailT <= 0) { trailT = rnd(0.28, 0.5); emitHeart(S.x + rnd(-0.12, 0.12), 1.35, 0.9, rnd(-0.15, 0.15), rnd(0.45, 0.8), 0, rnd(1.2, 1.8), rnd(0.14, 0.22), pick(["#ff9ec0", "#ffc2d6", "#ff7aa8"])); } }
+}
+
+/* ---- rain: streaks around the camera, a wet road, a soft rain bed in the audio ---- */
+let RAIN = P.get("rain") === "1" || LS.get("rain", "0") === "1";
+const RN = 520, rainPos = new Float32Array(RN * 6), rainSeed = Array.from({ length: RN }, () => ({ x: rnd(-16, 16), y: rnd(0, 15), z: rnd(-48, 6) }));
+const rainGeo = new THREE.BufferGeometry(); rainGeo.setAttribute("position", new THREE.BufferAttribute(rainPos, 3));
+const rainMesh = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: "#c9d6e8", transparent: true, opacity: 0.38, depthWrite: false })); rainMesh.frustumCulled = false; rainMesh.visible = false; scene.add(rainMesh);
+const roadDry = { r: roadMat.roughness, c: roadMat.color.clone() };
+let rainK = 0;
+function updateRain(dt) {
+  rainK = damp(rainK, RAIN ? 1 : 0, 2, dt);
+  rainMesh.visible = rainK > 0.02;
+  roadMat.roughness = lerp(roadDry.r, 0.32, rainK); roadMat.color.copy(roadDry.c).multiplyScalar(lerp(1, 0.62, rainK));
+  if (audio.rg) audio.rg.gain.setTargetAtTime(rainK * 0.16, audio.ctx.currentTime, 0.2);
+  if (!rainMesh.visible) return;
+  rainMesh.material.opacity = 0.38 * rainK;
+  const cx = camera.position.x, v = S.v;
+  for (let i = 0; i < RN; i++) {
+    const d = rainSeed[i]; d.y -= 24 * dt; d.z += v * 0.55 * dt; if (d.y < 0 || d.z > 6) { d.y = 15 + rnd(0, 3); d.x = rnd(-16, 16); d.z = rnd(-48, -2); }
+    const o = i * 6; rainPos[o] = cx + d.x; rainPos[o + 1] = d.y; rainPos[o + 2] = d.z; rainPos[o + 3] = cx + d.x; rainPos[o + 4] = d.y + 0.7; rainPos[o + 5] = d.z - 0.05 - v * 0.012;
+  }
+  rainGeo.attributes.position.needsUpdate = true;
+}
+function setRain(on) { RAIN = on; LS.set("rain", on ? "1" : "0"); syncGarage2(); }
+
+/* ---- horn ---- */
+function honk() {
+  if (!audio.ctx || !audio.on) return; const c = audio.ctx, now = c.currentTime;
+  for (const f of [392, 494]) { const o = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter(); o.type = "sawtooth"; o.frequency.value = f; lp.type = "lowpass"; lp.frequency.value = 1400;
+    g.gain.setValueAtTime(0.001, now); g.gain.exponentialRampToValueAtTime(0.22, now + 0.02); g.gain.setValueAtTime(0.22, now + 0.3); g.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+    o.connect(lp).connect(g).connect(audio.master); o.start(now); o.stop(now + 0.45); }
+  vibe(20);
+}
+addEventListener("keydown", (e) => { if (e.code === "KeyH" && !e.repeat) honk(); });
+document.querySelector("#hornBtn")?.addEventListener("pointerdown", (e) => { e.preventDefault(); honk(); });
+for (const b of document.querySelectorAll("[data-rain]")) b.addEventListener("click", () => setRain(b.dataset.rain === "1"));
+function syncGarage2() { for (const b of document.querySelectorAll("[data-rain]")) b.setAttribute("aria-pressed", String((b.dataset.rain === "1") === RAIN)); }
+syncGarage2(); FXREADY = true;

@@ -20,7 +20,6 @@ Open `config.js` and change the names, date, love notes and final message. You c
 - Motorcycle: "Street Motorcycle" by vinish.dev, CC BY 4.0 (https://vinish.dev/free-3d-models/)
 - Rider and pillion: "Man in T-Shirt and Jeans" and "Woman Base Mesh" by Grab3D, CC0 (https://grab3d.com), textures resized and meshes simplified for the web. Her kurta, churidar and juttis are fitted shells generated in code (rig.js).
 - Roadside trees (oak, acacia, fan palm), flowering shrubs, brick apartment blocks and utility poles: vinish.dev, CC BY 4.0 (https://vinish.dev/free-3d-models/), simplified for the web
-- Car in the traffic: "Car Concept" by Khronos Group, CC BY 4.0 (https://github.com/KhronosGroup/glTF-Sample-Assets), simplified for the web
 - Two more bikes in the garage: "Sport Motorcycle" and "Cafe Racer" by vinish.dev, CC BY 4.0
 - Asphalt textures and sky photographs: Poly Haven, CC0 (https://polyhaven.com)
 - Engine: three.js (MIT)

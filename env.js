@@ -47,9 +47,13 @@ export function instance(scene3d, root, N, { height, width, bend, onMaterial, ba
 export function makeVehicle(root, length, paint, bend) {
   const g = root.clone(true); g.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(g), size = box.getSize(new THREE.Vector3());
+  // ground = the lowest point of the wheels (the full box can include loose parts that would lift the car off the road)
+  const wb = new THREE.Box3(); let hasW = false;
+  g.traverse((o) => { if (o.isMesh && /wheel|tire|tyre|rim/i.test(o.name + " " + (o.parent?.name || ""))) { wb.expandByObject(o); hasW = true; } });
+  const groundY = hasW ? wb.min.y : box.min.y;
   const long = Math.max(size.x, size.z), k = length / long, alongX = size.x > size.z;
   const wrap = new THREE.Group(), inner = new THREE.Group(); inner.add(g);
-  g.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
+  g.position.set(-(box.min.x + box.max.x) / 2, -groundY, -(box.min.z + box.max.z) / 2);
   inner.scale.setScalar(k); inner.rotation.y = alongX ? -Math.PI / 2 : Math.PI; wrap.add(inner);
   const mats = new Map();
   g.traverse((o) => {
