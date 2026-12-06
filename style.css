@@ -152,3 +152,40 @@ html{touch-action:none}
 .dot[aria-pressed=true]{outline:3px solid #fff;outline-offset:2px}
 .icon.view{top:calc(max(14px,env(safe-area-inset-top)) + 7.2rem)}
 @media (min-width:641px){.icon.view{top:auto;bottom:4.6rem;left:14px;right:auto}}
+
+/* ---------- touch layout v2: landscape-first, like a real bike game ---------- */
+.fxv,.fxf{position:fixed;inset:0;pointer-events:none;z-index:1;opacity:0}
+.fxv{background:radial-gradient(ellipse at 50% 50%,transparent 52%,rgba(0,0,0,.62) 100%)}
+body:not(.lite) .fxv,body:not(.lite) .fxf{display:none}
+.fxf{background:#ff7a33;mix-blend-mode:screen}
+.rotate{display:none}
+@media (orientation:portrait) and (pointer:coarse){
+  .rotate{position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.8rem;background:#0c0a12;color:#fff;font-family:system-ui,sans-serif;text-align:center}
+  .rotate .ph{width:3.4rem;height:6rem;border:.28rem solid #fff;border-radius:.8rem;animation:turn 2.4s ease-in-out infinite}
+  .rotate p{font:700 1.3rem/1.2 system-ui,sans-serif;margin:0}.rotate small{opacity:.7}
+}
+@keyframes turn{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+body.touch #touch{pointer-events:none}
+body.touch .zone{display:none}
+body.touch .pad{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));display:flex;gap:.9rem;pointer-events:none}
+body.touch .pad-l{left:max(18px,env(safe-area-inset-left))}
+body.touch .pad-r{right:max(18px,env(safe-area-inset-right));align-items:flex-end}
+body.touch .tb{position:static;transform:none;pointer-events:auto;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
+  width:5.6rem;height:5.6rem;border-radius:50%;border:3px solid rgba(255,255,255,.75);background:rgba(10,10,16,.45);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#fff;display:grid;place-items:center;font:800 .78rem var(--font);letter-spacing:.1em}
+body.touch .tb.steer{width:6.4rem;height:6.4rem;border-radius:1.6rem}
+body.touch .tb.boost{width:6.6rem;height:6.6rem;border-color:var(--yellow);color:var(--yellow)}
+body.touch .tb.brake{border-color:var(--red)}
+body.touch .tb:active,body.touch .tb.on{background:rgba(255,255,255,.3);transform:scale(.95)}
+body.touch .limit{left:50%;right:auto;transform:translateX(-50%);bottom:max(10px,env(safe-area-inset-bottom));width:5rem;border-width:.4rem}
+body.touch .limit b{font-size:1.7rem}body.touch .limit small{font-size:.58rem}
+body.touch .nitro{left:50%;transform:translateX(-50%);top:max(10px,env(safe-area-inset-top));bottom:auto;width:min(18rem,34vw)}
+body.touch .icon{left:auto;right:max(14px,env(safe-area-inset-right));bottom:auto;top:calc(max(10px,env(safe-area-inset-top)) + 4.6rem);width:2.6rem;height:2.6rem}
+body.touch .icon.view{top:calc(max(10px,env(safe-area-inset-top)) + 7.6rem)}
+body.touch .note{bottom:max(1rem,calc(env(safe-area-inset-bottom) + .6rem));width:min(30rem,44vw);padding:.6rem .8rem}
+body.touch .note p{font-size:.95rem}
+@media (orientation:landscape) and (max-height:520px){
+  body.touch .board{transform:scale(.82);transform-origin:top left}
+  body.touch .board.km{transform-origin:top right}
+  body.touch .tb.steer{width:5.6rem;height:5.6rem}
+  body.touch .tb.boost{width:5.8rem;height:5.8rem}body.touch .tb{width:5rem;height:5rem}
+}

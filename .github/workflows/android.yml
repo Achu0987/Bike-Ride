@@ -80,6 +80,7 @@ jobs:
           }
           JAVA
           sed -i 's/^          //' "$MA"
+          sed -i 's#<activity#<activity android:screenOrientation="sensorLandscape"#' android/app/src/main/AndroidManifest.xml
           sed -i 's#<application#<uses-permission android:name="android.permission.VIBRATE" />\n    <application#' android/app/src/main/AndroidManifest.xml
           # dark splash / window background so there is no white flash
           sed -i 's#</style>#<item name="android:windowBackground">@android:color/black</item></style>#' android/app/src/main/res/values/styles.xml || true

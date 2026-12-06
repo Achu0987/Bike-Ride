@@ -4,7 +4,7 @@ A 3D night-ride game made as a gift. Ride through Bengaluru with your pillion on
 
 **Play:** https://achu0987.github.io/Bike-Ride/
 
-Built for phones first (touch zones + BRAKE / NITRO buttons, optional tilt steering), and works with a keyboard too (arrows or A/D, Space for nitro, Down to brake, C for the rider camera). Pick the bike and its colour in the garage before you start.
+Built for phones first: it opens in landscape, with steer left / right on the left thumb and BRAKE / NITRO on the right. Phones render natively with MSAA (sharp, no pixel blur) and adapt the resolution to stay smooth; desktops get bloom and speed blur on top. The engine sound is synthesised offline (`tools/make-engine.mjs`) into four RPM loops that cross-fade as you ride.  (touch zones + BRAKE / NITRO buttons, optional tilt steering), and works with a keyboard too (arrows or A/D, Space for nitro, Down to brake, C for the rider camera). Pick the bike and its colour in the garage before you start.
 
 **Android app (APK):** https://github.com/Achu0987/Bike-Ride/releases/download/apk-latest/RideToUs.apk
 

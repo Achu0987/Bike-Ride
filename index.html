@@ -23,6 +23,7 @@
 </head>
 <body>
 <canvas id="gl" aria-label="Game view"></canvas>
+<div id="fxv" class="fxv" aria-hidden="true"></div><div id="fxf" class="fxf" aria-hidden="true"></div>
 
 <!-- in-game HUD, styled as highway signs -->
 <div id="hud" hidden>
@@ -50,9 +51,14 @@
 
 <!-- touch controls -->
 <div id="touch" hidden>
-  <div class="zone l" data-d="-1"></div><div class="zone r" data-d="1"></div>
-  <button class="tb brake" data-k="brake">BRAKE</button>
-  <button class="tb boost" data-k="nitro">NITRO</button>
+  <div class="pad pad-l">
+    <button class="tb steer" data-k="left" aria-label="Steer left"><svg viewBox="0 0 24 24" width="34" height="34"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button class="tb steer" data-k="right" aria-label="Steer right"><svg viewBox="0 0 24 24" width="34" height="34"><path d="M9 4l8 8-8 8" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  </div>
+  <div class="pad pad-r">
+    <button class="tb brake" data-k="brake">BRAKE</button>
+    <button class="tb boost" data-k="nitro">NITRO</button>
+  </div>
 </div>
 
 <!-- 1. gate: a tap that also lets the music start -->
@@ -115,6 +121,7 @@
 </section>
 
 <div id="paused" class="overlay" hidden><p class="paused">PAUSED · press <kbd>Esc</kbd></p></div>
+<div id="rotate" class="rotate" aria-live="polite"><div class="ph"></div><p>Turn your phone sideways</p><small>Ride To Us plays in landscape</small></div>
 <noscript><p style="color:#fff;padding:2rem">This game needs JavaScript and WebGL.</p></noscript>
 <script type="module" src="game.js"></script>
 <script>if ("serviceWorker" in navigator && location.protocol.startsWith("http") && location.hostname !== "127.0.0.1" && location.hostname !== "localhost") addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>

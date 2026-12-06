@@ -35,8 +35,11 @@ let bikeCol = LS.get("col", ""), VIEW = P.get("view") || LS.get("view", "chase")
 
 /* ------------------------------------------------------------------ renderer */
 const canvas = $("#gl");
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
-let pr = Math.min(devicePixelRatio || 1, PHONE ? 1.25 : 1.5);
+const COARSE = matchMedia("(pointer:coarse)").matches;
+const LITE = !P.has("full") && (COARSE || PHONE || P.has("lite") || P.has("touch"));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: LITE, powerPreference: "high-performance" });
+const MAXPR = Math.min(devicePixelRatio || 1, 2);
+let pr = LITE ? Math.min(MAXPR, 1.75) : Math.min(MAXPR, 1.5);
 renderer.setPixelRatio(pr);
 renderer.setSize(innerWidth, innerHeight, false);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -439,7 +442,7 @@ function makeBus() {
   return finish(b, 2.5, 10.4, amber);
 }
 const TYPES = {
-  car: { make: makeCar, count: 6, v: [13, 24], w: 3 }, auto: { make: makeAuto, count: 4, v: [8, 12.5], w: 2 },
+  car: { make: makeCar, count: 4, v: [13, 24], w: 3 }, auto: { make: makeAuto, count: 4, v: [8, 12.5], w: 2 },
   lorry: { make: makeLorry, count: 3, v: [10, 15], w: 2 }, bus: { make: makeBus, count: 2, v: [14, 19], w: 1.3 },
 };
 const pool = [];
@@ -541,29 +544,41 @@ const sparks = new THREE.Points(sparkGeo, sparkMat); sparks.frustumCulled = fals
 const sparkV = Array.from({ length: SP }, () => new THREE.Vector3());
 
 /* ------------------------------------------------------------------ post FX */
-const composer = new EffectComposer(renderer);
+let composer = null, bloom = null, fx = null;
+if (!LITE) {
+composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 }));
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.55, 0.6, 0.82);
+bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.55, 0.6, 0.82);
 composer.addPass(bloom);
-const fx = new ShaderPass({
+fx = new ShaderPass({
   uniforms: { tDiffuse: { value: null }, uSpeed: { value: 0 }, uFlash: { value: 0 } },
   vertexShader: "varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }",
   fragmentShader: `uniform sampler2D tDiffuse; uniform float uSpeed; uniform float uFlash; varying vec2 vUv;
     void main(){
       vec2 d=vUv-0.5; float r=length(d); float s=uSpeed*0.085*smoothstep(0.12,0.8,r); vec3 col=vec3(0.0);
-      for(int i=0;i<8;i++){ float k=float(i)/7.0; vec2 uv=vUv-d*s*k; float ab=0.006*uSpeed*r;
+      for(int i=0;i<5;i++){ float k=float(i)/4.0; vec2 uv=vUv-d*s*k; float ab=0.006*uSpeed*r;
         col+=vec3(texture2D(tDiffuse,uv+d*ab).r,texture2D(tDiffuse,uv).g,texture2D(tDiffuse,uv-d*ab).b); }
-      col/=8.0; col*=1.0-0.5*smoothstep(0.3,0.95,r*1.25);
+      col/=5.0; col*=1.0-0.5*smoothstep(0.3,0.95,r*1.25);
       col+=uFlash*vec3(1.0,0.45,0.2); gl_FragColor=vec4(col,1.0); }`,
 });
 composer.addPass(fx); composer.addPass(new OutputPass());
+}
+const render3d = () => (LITE ? renderer.render(scene, camera) : composer.render());
+const setPR = () => { renderer.setPixelRatio(pr); if (composer) { composer.setPixelRatio(pr); composer.setSize(innerWidth, innerHeight); } };
 
 /* ------------------------------------------------------------------ audio */
 const audio = { ctx: null, on: true };
 function audioInit() {
   if (audio.ctx) return;
   const ctx = (audio.ctx = new (window.AudioContext || window.webkitAudioContext)());
-  const master = (audio.master = ctx.createGain()); master.gain.value = audio.on ? 0.55 : 0; master.connect(ctx.destination);
+  const master = (audio.master = ctx.createGain()); master.gain.value = audio.on ? 0.6 : 0;
+  const comp = (audio.comp = ctx.createDynamicsCompressor()); comp.threshold.value = -16; comp.knee.value = 20; comp.ratio.value = 5; comp.attack.value = 0.004; comp.release.value = 0.2;
+  master.connect(comp); comp.connect(ctx.destination);
+  { // a small generated room/street reverb
+    const len = Math.floor(ctx.sampleRate * 1.3), ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
+    const conv = ctx.createConvolver(); conv.buffer = ir; const wet = ctx.createGain(); wet.gain.value = 0.16; master.connect(wet); wet.connect(conv); conv.connect(comp);
+  }
   const lp = (audio.lp = ctx.createBiquadFilter()); lp.type = "lowpass"; lp.frequency.value = 600; lp.Q.value = 2;
   const eg = (audio.eg = ctx.createGain()); eg.gain.value = 0.0; lp.connect(eg); eg.connect(master);
   audio.o1 = ctx.createOscillator(); audio.o1.type = "sawtooth"; audio.o2 = ctx.createOscillator(); audio.o2.type = "square";
@@ -575,6 +590,18 @@ function audioInit() {
   audio.noise = nb;
   const wn = ctx.createBufferSource(); wn.buffer = nb; wn.loop = true; const wf = (audio.wf = ctx.createBiquadFilter()); wf.type = "bandpass"; wf.frequency.value = 900; wf.Q.value = 0.6;
   const wg = (audio.wg = ctx.createGain()); wg.gain.value = 0; wn.connect(wf).connect(wg).connect(master); wn.start();
+  { // distant city bed + tyre hum
+    const cn = ctx.createBufferSource(); cn.buffer = nb; cn.loop = true; const cf = ctx.createBiquadFilter(); cf.type = "bandpass"; cf.frequency.value = 160; cf.Q.value = 0.5;
+    const cg = ctx.createGain(); cg.gain.value = 0.05; cn.connect(cf).connect(cg).connect(master); cn.start();
+    const tn = ctx.createBufferSource(); tn.buffer = nb; tn.loop = true; const tf = (audio.tf = ctx.createBiquadFilter()); tf.type = "bandpass"; tf.frequency.value = 220; tf.Q.value = 1.2;
+    const tg = (audio.tg = ctx.createGain()); tg.gain.value = 0; tn.connect(tf).connect(tg).connect(master); tn.start();
+  }
+  // sampled engine: four seamless loops (idle .. redline) cross-faded by RPM
+  Promise.all([0, 1, 2, 3].map(async (i) => ctx.decodeAudioData(await (await fetch("assets/audio/eng_" + i + ".wav")).arrayBuffer()))).then((bufs) => {
+    const bus = ctx.createGain(); bus.gain.value = 1.0; bus.connect(master); const anchors = [1900, 4200, 7000, 10000];
+    audio.eng = bufs.map((b, i) => { const src = ctx.createBufferSource(); src.buffer = b; src.loop = true; const g = ctx.createGain(); g.gain.value = 0; src.connect(g).connect(bus); src.start(); return { src, g, rpm: anchors[i] }; });
+    audio.eg.gain.value = 0; audio.samples = true;
+  }).catch(() => {});
 }
 const GEARS = [0, 9, 17, 26, 37, 50, 80];
 function audioUpdate(v, throttle, nitro, crashed) {
@@ -582,10 +609,23 @@ function audioUpdate(v, throttle, nitro, crashed) {
   let g = 0; while (g < GEARS.length - 2 && v > GEARS[g + 1]) g++;
   const t = clamp((v - GEARS[g]) / (GEARS[g + 1] - GEARS[g]), 0, 1), rpm = lerp(0.28, 1, t) + throttle * 0.08 + nitro * 0.12;
   const f = 38 + rpm * 82, now = audio.ctx.currentTime;
+  if (audio.samples) {
+    const rr = 1500 + clamp((rpm - 0.28) / 0.82, 0, 1) * 8800, lvl = crashed ? 0 : 0.5 + throttle * 0.22 + nitro * 0.2;
+    for (const e of audio.eng) { const w = clamp(1 - Math.abs(Math.log(rr / e.rpm)) / 0.62, 0, 1); e.g.gain.setTargetAtTime(Math.pow(w, 0.9) * lvl, now, 0.05); e.src.playbackRate.setTargetAtTime(clamp(rr / e.rpm, 0.55, 1.8), now, 0.05); }
+    audio.tg.gain.setTargetAtTime(clamp(v / 60, 0, 1) * 0.06, now, 0.1); audio.tf.frequency.setTargetAtTime(160 + v * 9, now, 0.1);
+    if (throttle < 0.1 && rpm > 0.62 && Math.random() < 0.05) crackle();
+    audio.wg.gain.setTargetAtTime(clamp(v / 70, 0, 1) ** 2 * 0.45, now, 0.1); audio.wf.frequency.setTargetAtTime(500 + v * 22, now, 0.1);
+    return;
+  }
   audio.o1.frequency.setTargetAtTime(f, now, 0.04); audio.o2.frequency.setTargetAtTime(f * 0.5, now, 0.04); audio.o3.frequency.setTargetAtTime(f * 2, now, 0.04);
   audio.lp.frequency.setTargetAtTime(300 + rpm * 1300 + nitro * 800, now, 0.05);
   audio.eg.gain.setTargetAtTime(crashed ? 0.0 : 0.16 + throttle * 0.05 + nitro * 0.06, now, 0.08);
   audio.wg.gain.setTargetAtTime(clamp(v / 70, 0, 1) ** 2 * 0.5, now, 0.1); audio.wf.frequency.setTargetAtTime(500 + v * 22, now, 0.1);
+}
+function crackle() {
+  const c = audio.ctx, now = c.currentTime, src = c.createBufferSource(); src.buffer = audio.noise; const f = c.createBiquadFilter(), g = c.createGain();
+  f.type = "bandpass"; f.frequency.value = rnd(900, 2600); f.Q.value = 2; g.gain.setValueAtTime(rnd(0.2, 0.45), now); g.gain.exponentialRampToValueAtTime(0.001, now + rnd(0.03, 0.07));
+  src.connect(f).connect(g).connect(audio.master); src.start(now, rnd(0, 1.5), 0.08);
 }
 function sfx(kind) {
   const c = audio.ctx; if (!c) return; const now = c.currentTime;
@@ -605,8 +645,11 @@ const S = { mode: "gate", t: 0, it: 0, dist: 0, v: 20, vx: 0, x: 0, score: 0, cl
   hearts: 0, timeScale: 1, spawnS: 60, heartS: 140, bend: new THREE.Vector2(), bendT: new THREE.Vector2(), bendTimer: 0, shake: 0, flash: 0, paused: false, endT: 0, shown: false };
 const NOTES = CFGX.notes;
 const vibe = (p) => { try { if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(p); } catch {} };
-const keys = {}, touch = { dir: 0, brake: false, nitro: false };
+const keys = {}, touch = { dir: 0, brake: false, nitro: false, left: false, right: false };
+const fxv = $("#fxv"), fxf = $("#fxf"), cssFx = { v: 0 };
 const isTouch = matchMedia("(pointer:coarse)").matches || P.has("touch");
+if (isTouch) document.body.classList.add("touch");
+if (LITE) document.body.classList.add("lite");
 const hud = { score: $("#score"), km: $("#km"), speed: $("#speed"), nitro: $("#nitro"), hearts: $("#hearts"), pop: $("#pop"), note: $("#note") };
 const BOT = P.has("bot");
 
@@ -734,7 +777,7 @@ function showOnly(id) { for (const k of overlays) $(k).hidden = k !== id; }
 const INTRO = [[0.9, 4.4, "Every ride has a destination."], [5.0, 8.8, "Mine has always been wherever you are."], [9.4, 13.4, `${CFGX.to}, this one is for you.`]];
 const INTRO_END = 14.2;
 function begin() {
-  try { if (isTouch && !document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: "hide" }); } catch {}
+  try { if (isTouch) { const f = !document.fullscreenElement ? document.documentElement.requestFullscreen?.({ navigationUI: "hide" }) : null; Promise.resolve(f).then(() => screen.orientation?.lock?.("landscape")).catch(() => {}); } } catch {}
   try { navigator.wakeLock?.request("screen").catch(() => {}); } catch {}
   audioInit(); if (audio.ctx.state === "suspended") audio.ctx.resume(); musicStart();
   const g = $("#gate"); g.classList.add("out"); setTimeout(() => { g.hidden = true; }, 1900);
@@ -881,7 +924,7 @@ const introEl = $("#introLine");
 function frame() {
   requestAnimationFrame(frame);
   clock.update(); let dt = Math.min(clock.getDelta(), 0.05);
-  if (S.paused) { composer.render(); return; }
+  if (S.paused) { render3d(); return; }
   const raw = dt; dt *= S.timeScale; S.t += dt;
   const mode = S.mode, scene3d = mode === "gate" || mode === "intro" || mode === "menu";
 
@@ -897,7 +940,7 @@ function frame() {
   let axis = 0, push = 0, brake = false, wantNitro = false;
   const finale = mode === "play" && S.dist > GOAL - 170;
   if (mode === "play") {
-    axis = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0) + touch.dir + (TILT ? tiltAxis : 0); axis = clamp(axis, -1, 1);
+    axis = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0) + touch.dir + (touch.right ? 1 : 0) - (touch.left ? 1 : 0) + (TILT ? tiltAxis : 0); axis = clamp(axis, -1, 1);
     if (BOT) axis = botSteer();
     push = keys.ArrowUp || keys.KeyW ? 1 : 0; brake = !!(keys.ArrowDown || keys.KeyS || touch.brake);
     wantNitro = !!(keys.Space || keys.ShiftLeft || keys.ShiftRight || touch.nitro) || (BOT && S.nitro > 0.6);
@@ -1000,9 +1043,9 @@ function frame() {
   camera.fov = damp(camera.fov, fov, mode === "intro" ? 20 : 4, raw); camera.updateProjectionMatrix();
 
   /* post */
-  fx.uniforms.uSpeed.value = damp(fx.uniforms.uSpeed.value, clamp((S.v - 26) / 40, 0, 1) * 0.9 + (S.nitroOn ? 0.5 : 0), 5, raw);
-  S.flash = Math.max(0, S.flash - raw * 2.2); fx.uniforms.uFlash.value = S.flash * 0.6;
-  bloom.strength = lerp(0.5, 0.85, night) + (mode === "end" ? 0.2 : 0);
+  const spd = clamp((S.v - 26) / 40, 0, 1) * 0.9 + (S.nitroOn ? 0.5 : 0); S.flash = Math.max(0, S.flash - raw * 2.2);
+  if (fx) { fx.uniforms.uSpeed.value = damp(fx.uniforms.uSpeed.value, spd, 5, raw); fx.uniforms.uFlash.value = S.flash * 0.6; bloom.strength = lerp(0.5, 0.85, night) + (mode === "end" ? 0.2 : 0); }
+  else { cssFx.v = damp(cssFx.v, spd, 5, raw); fxv.style.opacity = (0.35 + cssFx.v * 0.55).toFixed(3); fxf.style.opacity = (S.flash * 0.6).toFixed(3); }
 
   /* HUD */
   if (!scene3d) {
@@ -1011,24 +1054,24 @@ function frame() {
   }
   audioUpdate(S.v, push + (mode === "play" ? 0.3 : 0), S.nitroOn ? 1 : 0, false); musicLevel();
 
-  composer.render();
+  render3d();
 
   /* adaptive resolution: protect the frame rate on weaker GPUs */
   frames++; accT += raw;
   if (accT > 2) {
     const fps = frames / accT; window.__fps = Math.round(fps);
-    const maxPr = Math.min(devicePixelRatio || 1, 1.5);
-    if (fps < 42 && pr > 0.7) { pr = Math.max(0.7, pr - 0.15); renderer.setPixelRatio(pr); composer.setPixelRatio(pr); composer.setSize(innerWidth, innerHeight); }
-    else if (fps > 58 && pr < maxPr - 0.01) { pr = Math.min(maxPr, pr + 0.1); renderer.setPixelRatio(pr); composer.setPixelRatio(pr); composer.setSize(innerWidth, innerHeight); }
+    const minPr = LITE ? 0.85 : 0.7, maxPr = LITE ? MAXPR : Math.min(MAXPR, 1.5);
+    if (fps < (LITE ? 46 : 42) && pr > minPr) { pr = Math.max(minPr, pr - 0.15); setPR(); }
+    else if (fps > 57 && pr < maxPr - 0.01) { pr = Math.min(maxPr, pr + 0.1); setPR(); }
     frames = 0; accT = 0;
   }
 }
 function resize() {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight, false); composer.setPixelRatio(pr); composer.setSize(innerWidth, innerHeight); bloom.resolution.set(innerWidth / 2, innerHeight / 2);
+  renderer.setSize(innerWidth, innerHeight, false); setPR(); bloom?.resolution.set(innerWidth / 2, innerHeight / 2);
 }
 addEventListener("resize", resize); resize();
-window.__game = S; window.__start = startGame; window.__goal = (m) => { S.dist = GOAL - m; };
+window.__game = S; window.__r = renderer; window.__start = startGame; window.__goal = (m) => { S.dist = GOAL - m; };
 if (P.has("play") || BOT) { $("#gate").hidden = true; startGame(); }
 else if (P.has("intro")) { $("#gate").hidden = true; S.mode = "intro"; S.it = 0; $("#intro").hidden = false; }
 frame();
@@ -1053,23 +1096,23 @@ loadEnv(["oak-tree", "fan-palm", "acacia-tree", "flowering-shrub", "apartment-bl
   const phone = PHONE, glassMats = [];
   const kinds = [["oak-tree", 11], ["acacia-tree", 9.5], ["fan-palm", 12], ["oak-tree", 9]].filter((k) => E[k[0]]);
   if (kinds.length) {
-    const T = phone ? 28 : 36, SPAN = T * 8.4, per = Math.ceil(T / kinds.length);
+    const T = phone ? 22 : 30, SPAN = T * 8.4, per = Math.ceil(T / kinds.length);
     const sets = kinds.map(([n, h]) => instance(scene, E[n], per, { height: h, bend, baseCenter: true }));
     const items = Array.from({ length: T }, (_, i) => ({ s: i * 8.4 + rnd(-1.5, 1.5), x: (i % 2 ? 1 : -1) * rnd(10.5, 17), sc: rnd(0.8, 1.25), ry: rnd(0, TAU), k: i % kinds.length, slot: Math.floor(i / kinds.length) }));
     spanStuff.push((dist) => { items.forEach((it) => sets[it.k].set(it.slot, it.x, 0, relZ(it.s, SPAN, dist), it.sc, it.ry)); sets.forEach((q) => q.update()); });
     PROC.t1.visible = PROC.t2.visible = false;
   }
   if (E["flowering-shrub"]) {
-    const NB = phone ? 26 : 40, SB = NB * 10, sh = instance(scene, E["flowering-shrub"], NB, { height: 1.5, bend });
-    const bi = Array.from({ length: NB }, (_, i) => ({ s: i * 10 + rnd(-2, 2), side: i % 2 ? 1 : -1, sc: rnd(0.9, 1.7), ry: rnd(0, TAU) }));
+    const NB = phone ? 18 : 28, SB = NB * 14, sh = instance(scene, E["flowering-shrub"], NB, { height: 1.5, bend });
+    const bi = Array.from({ length: NB }, (_, i) => ({ s: i * 14 + rnd(-2, 2), side: i % 2 ? 1 : -1, sc: rnd(0.9, 1.7), ry: rnd(0, TAU) }));
     spanStuff.push((dist) => { bi.forEach((b, i) => sh.set(i, b.side * 8.2, 0, relZ(b.s, SB, dist), b.sc, b.ry)); sh.update(); });
     PROC.bush.visible = false;
   }
   const apts = ["apartment-block-01", "apartment-block-02"].filter((n) => E[n]);
   if (apts.length) {
-    const per = phone ? 5 : 7, SPAN = per * apts.length * 21;
+    const per = phone ? 4 : 6, SPAN = per * apts.length * 24;
     const sets = apts.map((n) => instance(scene, E[n], per, { width: 15, bend, onMaterial: (m) => { if (/Glass/i.test(m.name)) { m.emissive = new THREE.Color("#ffcf8a"); m.emissiveIntensity = 0; glassMats.push(m); } } }));
-    const items = Array.from({ length: per * apts.length }, (_, i) => ({ s: i * 21 + rnd(-2, 2), side: i % 2 ? 1 : -1, x: rnd(22, 28), sc: rnd(0.95, 1.35), k: i % apts.length, slot: Math.floor(i / apts.length) }));
+    const items = Array.from({ length: per * apts.length }, (_, i) => ({ s: i * 24 + rnd(-2, 2), side: i % 2 ? 1 : -1, x: rnd(22, 28), sc: rnd(0.95, 1.35), k: i % apts.length, slot: Math.floor(i / apts.length) }));
     spanStuff.push((dist, night) => { items.forEach((it) => sets[it.k].set(it.slot, it.side * it.x, 0, relZ(it.s, SPAN, dist), it.sc, it.side > 0 ? -Math.PI / 2 : Math.PI / 2)); sets.forEach((q) => q.update()); glassMats.forEach((m) => { m.emissiveIntensity = lerp(0.0, 0.9, night); }); });
     PROC.shops.visible = false;
   }
@@ -1113,3 +1156,13 @@ function cycleView() { VIEW = VIEW === "fp" ? "chase" : "fp"; LS.set("view", VIE
 $("#view").addEventListener("click", cycleView); $("#view").style.pointerEvents = "auto";
 addEventListener("keydown", (e) => { if (e.code === "KeyC" && !e.repeat) cycleView(); });
 syncGarage();
+
+/* ---- phones: ride in landscape; if the phone is upright, ask to turn it and pause the ride ---- */
+let rotatePaused = false;
+function checkRotate() {
+  if (!isTouch) return;
+  const portrait = innerHeight > innerWidth * 1.05;
+  if (portrait && (S.mode === "play" || S.mode === "crash") && !S.paused) { rotatePaused = true; setPaused(true); }
+  else if (!portrait && rotatePaused) { rotatePaused = false; if (S.paused) setPaused(false); }
+}
+addEventListener("resize", checkRotate); addEventListener("orientationchange", () => setTimeout(checkRotate, 200));
