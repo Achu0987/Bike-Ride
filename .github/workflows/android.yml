@@ -1,0 +1,102 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Copy the web game into www/
+        run: |
+          mkdir www
+          cp -r index.html style.css game.js rig.js config.js manifest.webmanifest assets vendor icons www/
+          # the service worker is for the website only; the app already has everything inside it
+          sed -i '/serviceWorker/d' www/index.html
+
+      - name: Create the Android project (Capacitor)
+        run: |
+          npm init -y >/dev/null
+          npm i @capacitor/core @capacitor/cli @capacitor/android sharp
+          npx cap init "Ride To Us" com.rideto.us --web-dir www
+          npx cap add android
+          npx cap sync android
+
+      - name: App icon, full-screen, keep screen on
+        run: |
+          cat > icons.mjs <<'JS'
+          import sharp from "sharp"; import fs from "fs";
+          const dens = { mdpi: 48, hdpi: 72, xhdpi: 96, xxhdpi: 144, xxxhdpi: 192 };
+          const res = "android/app/src/main/res";
+          fs.rmSync(`${res}/mipmap-anydpi-v26`, { recursive: true, force: true });
+          for (const [d, s] of Object.entries(dens)) {
+            for (const n of ["ic_launcher", "ic_launcher_round", "ic_launcher_foreground"])
+              await sharp("icons/icon-512.png").resize(s, s).png().toFile(`${res}/mipmap-${d}/${n}.png`);
+          }
+          JS
+          node icons.mjs
+          MA=$(find android/app/src/main/java -name MainActivity.java)
+          PKG=$(grep -m1 '^package' "$MA")
+          cat > "$MA" <<JAVA
+          $PKG
+
+          import android.os.Bundle;
+          import android.view.View;
+          import android.view.WindowManager;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+            @Override
+            public void onCreate(Bundle savedInstanceState) {
+              super.onCreate(savedInstanceState);
+              getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+              hide();
+            }
+            @Override
+            public void onWindowFocusChanged(boolean hasFocus) { super.onWindowFocusChanged(hasFocus); if (hasFocus) hide(); }
+            private void hide() {
+              getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+            }
+          }
+          JAVA
+          sed -i 's/^          //' "$MA"
+          sed -i 's#<application#<uses-permission android:name="android.permission.VIBRATE" />\n    <application#' android/app/src/main/AndroidManifest.xml
+          # dark splash / window background so there is no white flash
+          sed -i 's#</style>#<item name="android:windowBackground">@android:color/black</item></style>#' android/app/src/main/res/values/styles.xml || true
+
+      - name: Build the APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Publish the APK as a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk RideToUs.apk
+          gh release delete apk-latest --cleanup-tag -y || true
+          gh release create apk-latest RideToUs.apk --title "Ride To Us (Android APK)" --notes "Download RideToUs.apk on your Android phone, open it and allow 'install unknown apps' when asked. Built from commit ${GITHUB_SHA::7}."
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RideToUs-apk
+          path: RideToUs.apk

@@ -728,6 +728,7 @@ const INTRO = [[0.9, 4.4, "Every ride has a destination."], [5.0, 8.8, "Mine has
 const INTRO_END = 14.2;
 function begin() {
   try { if (isTouch && !document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: "hide" }); } catch {}
+  try { navigator.wakeLock?.request("screen").catch(() => {}); } catch {}
   audioInit(); if (audio.ctx.state === "suspended") audio.ctx.resume(); musicStart();
   const g = $("#gate"); g.classList.add("out"); setTimeout(() => { g.hidden = true; }, 1900);
   S.mode = "intro"; S.it = 0; $("#intro").hidden = false;

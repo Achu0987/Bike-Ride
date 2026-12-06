@@ -6,6 +6,13 @@
 <title>Ride To Us</title>
 <meta name="description" content="A night ride down the highway, made as a gift. Collect the hearts, read the notes, ride all the way home.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%230a6b3c%27/%3E%3Cpath d=%27M16 25s-8-5-8-11a4.5 4.5 0 0 1 8-2.5A4.5 4.5 0 0 1 24 14c0 6-8 11-8 11z%27 fill=%27%23ff4d79%27/%3E%3C/svg%3E">
+<meta name="theme-color" content="#14121a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ride To Us">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">
 { "imports": {
@@ -100,5 +107,6 @@
 <div id="paused" class="overlay" hidden><p class="paused">PAUSED · press <kbd>Esc</kbd></p></div>
 <noscript><p style="color:#fff;padding:2rem">This game needs JavaScript and WebGL.</p></noscript>
 <script type="module" src="game.js"></script>
+<script>if ("serviceWorker" in navigator && location.protocol.startsWith("http") && location.hostname !== "127.0.0.1" && location.hostname !== "localhost") addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
 </body>
 </html>
